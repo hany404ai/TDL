@@ -1,5 +1,5 @@
 /* Service Worker - تخزين كامل للعمل بدون إنترنت */
-const VERSION = 'v1';                       // غيّر الرقم عند تحديث الملفات ليصل التحديث للمستخدمين
+const VERSION = 'v2';                      // غيّر الرقم عند تحديث الملفات ليصل التحديث للمستخدمين
 const CACHE = 'todo-pwa-' + VERSION;
 const SORTABLE_CDN = 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js';
 const LOCAL_FILES = [

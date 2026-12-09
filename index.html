@@ -149,6 +149,15 @@
   .modal .close-row { display: flex; justify-content: flex-end; margin-top: 8px; }
   .hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
 
+  /* شريط التثبيت */
+  .install {
+    display: none; align-items: center; gap: 10px; margin: 4px 0 8px;
+    background: var(--surface); border: 1px solid var(--accent); border-radius: 14px; padding: 10px 12px; font-size: 15px;
+  }
+  .install.show { display: flex; }
+  .install span { flex: 1; }
+  .install .btn { padding: 8px 16px; }
+
   /* التنبيه */
   .toast {
     position: fixed; z-index: 30; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom));
@@ -177,6 +186,14 @@
       </button>
     </div>
   </header>
+
+  <div class="install" id="install">
+    <span id="installText">ثبّت التطبيق على هاتفك للوصول السريع والعمل بدون إنترنت</span>
+    <button class="btn" id="installBtn" type="button">تثبيت</button>
+    <button class="icon-btn" id="installClose" type="button" aria-label="إخفاء">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
 
   <ul id="list"></ul>
   <div class="empty" id="empty" hidden>
@@ -537,6 +554,37 @@
     save(); render(); closeSettings();
     toast('تم مسح ' + n + ' منجز', function () { items = snapshot; save(); render(); }, 4000);
   });
+
+  /* ---------- شريط تثبيت PWA ---------- */
+  var installBox = $('install'), installBtn = $('installBtn'), deferredPrompt = null;
+  var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var installDismissed = false;
+  try { installDismissed = sessionStorage.getItem('install-dismissed') === '1'; } catch (e) {}
+
+  function showInstall() { if (!isStandalone && !installDismissed) installBox.classList.add('show'); }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    showInstall();
+  });
+  installBtn.addEventListener('click', function () {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function () { deferredPrompt = null; installBox.classList.remove('show'); });
+    } else {
+      toast(isIOS ? 'اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»'
+                  : 'من قائمة المتصفح ⋮ اختر «تثبيت التطبيق»', null, 5000);
+    }
+  });
+  $('installClose').addEventListener('click', function () {
+    installBox.classList.remove('show');
+    try { sessionStorage.setItem('install-dismissed', '1'); } catch (e) {}
+  });
+  window.addEventListener('appinstalled', function () { installBox.classList.remove('show'); toast('تم التثبيت'); });
+  if (isIOS) { $('installText').textContent = 'للتثبيت: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»'; installBtn.hidden = true; showInstall(); }
 
   /* ---------- تشغيل ---------- */
   render();
