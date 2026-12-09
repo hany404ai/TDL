@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مهامي</title>
+<meta name="theme-color" content="#f6f5f1">
+<meta name="description" content="قائمة مهام وروابط بسيطة تعمل بدون إنترنت">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مهامي">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root {
+    --bg: #f6f5f1;
+    --surface: #ffffff;
+    --text: #1f2421;
+    --muted: #8a918c;
+    --line: #e7e5de;
+    --accent: #2f8f6b;
+    --accent-ink: #ffffff;
+    --danger: #d44a3a;
+    --shadow: 0 6px 24px rgba(0,0,0,.12);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151816; --surface: #1e2220; --text: #e8ece9; --muted: #7d8681;
+      --line: #2b302d; --accent: #4cc093; --accent-ink: #0d1411; --danger: #ef7466;
+      --shadow: 0 6px 24px rgba(0,0,0,.5); color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151816; --surface: #1e2220; --text: #e8ece9; --muted: #7d8681;
+    --line: #2b302d; --accent: #4cc093; --accent-ink: #0d1411; --danger: #ef7466;
+    --shadow: 0 6px 24px rgba(0,0,0,.5); color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", system-ui, -apple-system, sans-serif;
+    font-size: 17px; line-height: 1.6;
+    padding-top: env(safe-area-inset-top);
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+  .app { max-width: 640px; margin: 0 auto; min-height: 100%; padding: 0 16px 120px; }
+
+  header {
+    position: sticky; top: 0; z-index: 5; background: var(--bg);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 0 10px;
+  }
+  header h1 { font-size: 20px; margin: 0; font-weight: 700; }
+  .counter {
+    font-size: 14px; color: var(--muted); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px;
+    font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate;
+  }
+  .head-actions { display: flex; gap: 4px; align-items: center; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+  .icon-btn:active { background: var(--line); }
+
+  /* القائمة */
+  #list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .item {
+    display: flex; align-items: center; gap: 4px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    padding: 4px 4px 4px 8px; min-height: 52px;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    transition: opacity .2s, background .2s;
+  }
+  .handle { flex: none; width: 32px; height: 44px; display: grid; place-items: center; color: var(--muted); opacity: .6; touch-action: none; cursor: grab; }
+  .content {
+    flex: 1; min-width: 0; padding: 8px 4px; cursor: pointer;
+    overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap;
+    transition: color .2s;
+  }
+  .item.done .content { text-decoration: line-through; color: var(--muted); }
+  .item.done { opacity: .8; }
+  .actions { flex: none; display: flex; }
+  .actions .icon-btn { width: 36px; height: 36px; color: var(--accent); }
+  .actions a { text-decoration: none; }
+  .del {
+    display: none; flex: none; width: 40px; height: 40px; border-radius: 50%;
+    background: var(--danger); color: #fff; place-items: center;
+  }
+  .item.show-del .del { display: grid; }
+  .item.show-del { border-color: var(--danger); }
+  .sortable-ghost { opacity: .35; }
+  .sortable-chosen { box-shadow: var(--shadow); }
+
+  .empty { text-align: center; color: var(--muted); margin-top: 18vh; }
+  .empty svg { width: 44px; height: 44px; margin: 0 auto 10px; opacity: .5; }
+
+  /* زر الإضافة العائم */
+  .fab {
+    position: fixed; z-index: 6;
+    inset-inline-end: 20px; bottom: calc(22px + env(safe-area-inset-bottom));
+    width: 56px; height: 56px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-ink); display: grid; place-items: center;
+    box-shadow: var(--shadow); transition: transform .2s;
+  }
+  .fab svg { width: 26px; height: 26px; stroke-width: 2.4; }
+  .fab:active { transform: scale(.92); }
+
+  /* شريط الإدخال */
+  .addbar {
+    position: fixed; z-index: 8; left: 0; right: 0; bottom: 0;
+    background: var(--surface); border-top: 1px solid var(--line);
+    box-shadow: 0 -6px 24px rgba(0,0,0,.1);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    transform: translateY(110%); transition: transform .22s ease; visibility: hidden;
+  }
+  .addbar.open { transform: none; visibility: visible; }
+  .addbar form { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; }
+  .addbar input {
+    flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; outline: none;
+  }
+  .addbar input:focus { border-color: var(--accent); }
+  .btn { background: var(--accent); color: var(--accent-ink); border-radius: 12px; padding: 0 18px; font-weight: 600; }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 10px 14px; }
+  .btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 10px 14px; }
+
+  /* النافذة المنبثقة */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.45);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); width: 100%; max-width: 420px; border-radius: 18px;
+    padding: 18px; box-shadow: var(--shadow); max-height: 90vh; overflow: auto;
+  }
+  .modal h2 { margin: 0 0 12px; font-size: 18px; }
+  .modal section { padding: 12px 0; border-top: 1px solid var(--line); }
+  .modal section:first-of-type { border-top: 0; padding-top: 0; }
+  .modal h3 { margin: 0 0 8px; font-size: 15px; color: var(--muted); font-weight: 600; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .radio { display: flex; gap: 14px; margin-bottom: 10px; font-size: 15px; }
+  .radio label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .modal .close-row { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  /* التنبيه */
+  .toast {
+    position: fixed; z-index: 30; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    background: #262b28; color: #fff; border-radius: 12px; padding: 10px 14px;
+    display: flex; gap: 14px; align-items: center; box-shadow: var(--shadow);
+    transition: opacity .2s, transform .2s; max-width: calc(100% - 32px); font-size: 15px;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast button { color: #7fe0b8; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div style="display:flex;align-items:center;gap:10px">
+      <h1>مهامي</h1>
+      <span class="counter" id="counter" title="المنجز / الإجمالي">0 / 0</span>
+    </div>
+    <div class="head-actions">
+      <button class="icon-btn" id="themeBtn" aria-label="تبديل الوضع الليلي">
+        <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" aria-label="الإعدادات">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <ul id="list"></ul>
+  <div class="empty" id="empty" hidden>
+    <svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+    لا توجد عناصر بعد<br>اضغط + للإضافة
+  </div>
+</div>
+
+<button class="fab" id="fab" aria-label="إضافة">
+  <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+
+<div class="addbar" id="addbar">
+  <form id="addForm" autocomplete="off">
+    <input id="addInput" type="text" enterkeyhint="done" placeholder="مهمة جديدة أو رابط…" aria-label="نص جديد">
+    <button class="btn" type="submit">إضافة</button>
+    <button class="icon-btn" type="button" id="addClose" aria-label="إغلاق">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </form>
+</div>
+
+<div class="overlay" id="settings">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+    <h2 id="sTitle">الإعدادات</h2>
+    <section>
+      <h3>تصدير البيانات</h3>
+      <button class="btn ghost" id="exportBtn">تحميل ملف JSON</button>
+    </section>
+    <section>
+      <h3>استيراد البيانات</h3>
+      <div class="radio">
+        <label><input type="radio" name="impMode" value="merge" checked> دمج مع الحالية</label>
+        <label><input type="radio" name="impMode" value="replace"> استبدال الحالية</label>
+      </div>
+      <button class="btn ghost" id="importBtn">اختيار ملف…</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </section>
+    <section>
+      <h3>تنظيف</h3>
+      <button class="btn danger" id="clearDoneBtn">مسح المنجز فقط</button>
+    </section>
+    <div class="close-row"><button class="btn ghost" id="settingsClose">إغلاق</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" hidden>تراجع</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'todo-pwa-items-v1';
+  var THEME_KEY = 'todo-pwa-theme';
+  var URL_RE = /https?:\/\/[^\s<>"']+/i;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var listEl = $('list'), emptyEl = $('empty'), counterEl = $('counter');
+
+  /* ---------- أيقونات ---------- */
+  var ICON = {
+    open: '<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    del: '<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
+    grip: '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg>'
+  };
+
+  /* ---------- البيانات ---------- */
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function valid(x) { return x && typeof x.text === 'string' && x.text.trim() !== ''; }
+  function clean(x) {
+    return { id: typeof x.id === 'string' && x.id ? x.id : uid(), text: x.text.trim(), done: !!x.done };
+  }
+  function load() {
+    try {
+      var a = JSON.parse(localStorage.getItem(KEY));
+      return Array.isArray(a) ? a.filter(valid).map(clean) : [];
+    } catch (e) { return []; }
+  }
+  var items = load();
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(items)); }
+    catch (e) { toast('تعذّر الحفظ: مساحة التخزين ممتلئة أو ممنوعة'); }
+  }
+
+  /* ---------- العرض ---------- */
+  function el(tag, cls, html) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html) n.innerHTML = html;
+    return n;
+  }
+  function iconBtn(cls, label, svg, tag) {
+    var b = el(tag || 'button', cls, svg);
+    b.setAttribute('aria-label', label);
+    if (!tag) b.type = 'button';
+    return b;
+  }
+
+  function render() {
+    listEl.textContent = '';
+    items.forEach(function (it) {
+      var li = el('li', 'item' + (it.done ? ' done' : ''));
+      li.dataset.id = it.id;
+
+      var handle = el('span', 'handle', ICON.grip);
+      handle.setAttribute('aria-label', 'سحب لإعادة الترتيب');
+
+      var content = el('div', 'content');
+      content.setAttribute('dir', 'auto');
+      content.textContent = it.text;
+
+      var actions = el('div', 'actions');
+      var m = it.text.match(URL_RE);
+      if (m) {
+        var a = iconBtn('icon-btn act-open', 'فتح الرابط', ICON.open, 'a');
+        a.href = m[0]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        actions.appendChild(a);
+      }
+      var cp = iconBtn('icon-btn act-copy', 'نسخ', ICON.copy);
+      actions.appendChild(cp);
+
+      var del = iconBtn('del', 'حذف', ICON.del);
+
+      li.append(handle, content, actions, del);
+      listEl.appendChild(li);
+    });
+    updateCounter();
+  }
+
+  function updateCounter() {
+    var done = items.filter(function (i) { return i.done; }).length;
+    counterEl.textContent = done + ' / ' + items.length;
+    emptyEl.hidden = items.length > 0;
+  }
+
+  /* ---------- التنبيه (Toast) مع التراجع ---------- */
+  var toastEl = $('toast'), toastMsg = $('toastMsg'), toastUndo = $('toastUndo');
+  var toastTimer = null, undoFn = null;
+  function toast(msg, onUndo, ms) {
+    clearTimeout(toastTimer);
+    toastMsg.textContent = msg;
+    undoFn = onUndo || null;
+    toastUndo.hidden = !onUndo;
+    toastEl.classList.add('show');
+    toastTimer = setTimeout(hideToast, ms || (onUndo ? 4000 : 2500));
+  }
+  function hideToast() { toastEl.classList.remove('show'); undoFn = null; }
+  toastUndo.addEventListener('click', function () {
+    var f = undoFn; hideToast();
+    if (f) f();
+  });
+
+  /* ---------- إضافة ---------- */
+  var addbar = $('addbar'), addInput = $('addInput');
+  function openAdd() { addbar.classList.add('open'); setTimeout(function () { addInput.focus(); }, 60); }
+  function closeAdd() { addbar.classList.remove('open'); addInput.blur(); }
+  $('fab').addEventListener('click', openAdd);
+  $('addClose').addEventListener('click', closeAdd);
+  $('addForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var t = addInput.value.trim();
+    if (!t) return;
+    items.push({ id: uid(), text: t, done: false });
+    addInput.value = '';
+    save(); render();
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closeAdd(); closeSettings(); }
+  });
+  document.addEventListener('pointerdown', function (e) {
+    if (addbar.classList.contains('open') && !addbar.contains(e.target) && !$('fab').contains(e.target)) closeAdd();
+  });
+
+  /* ---------- نسخ ---------- */
+  function copyText(t) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      toast(ok ? 'تم النسخ' : 'تعذّر النسخ');
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(t).then(function () { toast('تم النسخ'); }, fallback);
+    } else fallback();
+  }
+
+  /* ---------- التفاعل: نقرة / ضغط مطول / حذف ---------- */
+  var LONG_MS = 500, MOVE_TOL = 10;
+  var pressTimer = null, pressStart = null, longFired = false;
+
+  function hideAllDel(except) {
+    listEl.querySelectorAll('.item.show-del').forEach(function (n) { if (n !== except) n.classList.remove('show-del'); });
+  }
+
+  listEl.addEventListener('pointerdown', function (e) {
+    var li = e.target.closest('.item');
+    if (!li || e.target.closest('.handle, .actions, .del')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    longFired = false;
+    pressStart = { x: e.clientX, y: e.clientY };
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(function () {
+      longFired = true;
+      hideAllDel(li);
+      li.classList.add('show-del');
+      if (navigator.vibrate) { try { navigator.vibrate(20); } catch (err) {} }
+    }, LONG_MS);
+  });
+  function cancelPress() { clearTimeout(pressTimer); pressTimer = null; }
+  listEl.addEventListener('pointermove', function (e) {
+    if (!pressTimer || !pressStart) return;
+    if (Math.abs(e.clientX - pressStart.x) > MOVE_TOL || Math.abs(e.clientY - pressStart.y) > MOVE_TOL) cancelPress();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { listEl.addEventListener(ev, cancelPress); });
+  listEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  listEl.addEventListener('click', function (e) {
+    var li = e.target.closest('.item');
+    if (!li) return;
+    var id = li.dataset.id;
+
+    if (e.target.closest('.del')) { removeItem(id); return; }
+    if (e.target.closest('.act-copy')) {
+      var it = items.find(function (x) { return x.id === id; });
+      if (it) copyText(it.text);
+      return;
+    }
+    if (e.target.closest('.act-open, .handle')) return;
+
+    if (longFired) { longFired = false; return; }      // تجاهل النقرة الناتجة عن الضغط المطول
+    if (li.classList.contains('show-del')) { li.classList.remove('show-del'); return; }
+    hideAllDel();
+
+    var item = items.find(function (x) { return x.id === id; });
+    if (!item) return;
+    item.done = !item.done;
+    li.classList.toggle('done', item.done);
+    save(); updateCounter();
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.item')) hideAllDel();
+  });
+
+  function removeItem(id) {
+    var snapshot = items.slice();
+    items = items.filter(function (x) { return x.id !== id; });
+    save(); render();
+    toast('تم الحذف', function () { items = snapshot; save(); render(); }, 4000);
+  }
+
+  /* ---------- السحب والإفلات (SortableJS) ---------- */
+  if (window.Sortable) {
+    Sortable.create(listEl, {
+      handle: '.handle',
+      animation: 160,
+      forceFallback: false,
+      ghostClass: 'sortable-ghost',
+      chosenClass: 'sortable-chosen',
+      onStart: function () { cancelPress(); hideAllDel(); },
+      onEnd: function () {
+        var order = Array.prototype.map.call(listEl.children, function (n) { return n.dataset.id; });
+        var map = {};
+        items.forEach(function (i) { map[i.id] = i; });
+        items = order.map(function (id) { return map[id]; }).filter(Boolean);
+        save();
+      }
+    });
+  }
+
+  /* ---------- الوضع الليلي ---------- */
+  var root = document.documentElement, themeMeta = document.querySelector('meta[name="theme-color"]');
+  function applyTheme(t) {
+    if (t === 'dark' || t === 'light') root.setAttribute('data-theme', t); else root.removeAttribute('data-theme');
+    var dark = t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    themeMeta.setAttribute('content', dark ? '#151816' : '#f6f5f1');
+  }
+  var savedTheme = null;
+  try { savedTheme = localStorage.getItem(THEME_KEY); } catch (e) {}
+  applyTheme(savedTheme);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (!savedTheme) applyTheme(null); });
+  $('themeBtn').addEventListener('click', function () {
+    var isDark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    savedTheme = isDark ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, savedTheme); } catch (e) {}
+    applyTheme(savedTheme);
+  });
+
+  /* ---------- الإعدادات ---------- */
+  var settingsEl = $('settings');
+  function openSettings() { settingsEl.classList.add('open'); }
+  function closeSettings() { settingsEl.classList.remove('open'); }
+  $('settingsBtn').addEventListener('click', openSettings);
+  $('settingsClose').addEventListener('click', closeSettings);
+  settingsEl.addEventListener('click', function (e) { if (e.target === settingsEl) closeSettings(); });
+
+  $('exportBtn').addEventListener('click', function () {
+    var data = { app: 'todo-pwa', version: 1, exportedAt: new Date().toISOString(), items: items };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'tasks-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('تم تصدير ' + items.length + ' عنصر');
+  });
+
+  $('importBtn').addEventListener('click', function () { $('importFile').click(); });
+  $('importFile').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onerror = function () { toast('تعذّرت قراءة الملف'); };
+    reader.onload = function () {
+      var incoming;
+      try {
+        var parsed = JSON.parse(reader.result);
+        var arr = Array.isArray(parsed) ? parsed : parsed && parsed.items;
+        if (!Array.isArray(arr)) throw new Error('bad');
+        incoming = arr.filter(valid).map(clean);
+      } catch (err) { toast('ملف غير صالح'); return; }
+      if (!incoming.length) { toast('الملف لا يحتوي على عناصر'); return; }
+
+      var mode = document.querySelector('input[name="impMode"]:checked').value;
+      var snapshot = items.slice();
+      if (mode === 'replace') {
+        if (items.length && !confirm('سيتم استبدال القائمة الحالية (' + items.length + ' عنصر) بـ ' + incoming.length + ' عنصر. متابعة؟')) return;
+        items = incoming;
+      } else {
+        var ids = {}, texts = {};
+        items.forEach(function (i) { ids[i.id] = 1; texts[i.text + '|' + i.done] = 1; });
+        var added = 0;
+        incoming.forEach(function (i) {
+          if (texts[i.text + '|' + i.done]) return;      // تخطي المكرر
+          if (ids[i.id]) i.id = uid();
+          ids[i.id] = 1; items.push(i); added++;
+        });
+        if (!added) { toast('كل العناصر موجودة مسبقاً'); return; }
+      }
+      save(); render(); closeSettings();
+      toast('تم الاستيراد', function () { items = snapshot; save(); render(); }, 4000);
+    };
+    reader.readAsText(file);
+  });
+
+  $('clearDoneBtn').addEventListener('click', function () {
+    var n = items.filter(function (i) { return i.done; }).length;
+    if (!n) { toast('لا توجد مهام منجزة'); return; }
+    var snapshot = items.slice();
+    items = items.filter(function (i) { return !i.done; });
+    save(); render(); closeSettings();
+    toast('تم مسح ' + n + ' منجز', function () { items = snapshot; save(); render(); }, 4000);
+  });
+
+  /* ---------- تشغيل ---------- */
+  render();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
